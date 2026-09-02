@@ -45,7 +45,9 @@ export interface TriggerNodeData {
 export interface SendMessageNodeData {
   messages: Array<{
     text?: string;
-    imageUrl?: string;
+    mediaUrl?: string;
+    mediaType?: string;
+    imageUrl?: string; // Legacy
     quickReplies?: Array<{ title: string; payload: string }>;
     buttons?: Array<{
       title: string;
@@ -63,6 +65,24 @@ export interface SendMessageNodeData {
           title: string;
           payload?: string;
           url?: string;
+        }>;
+      }>;
+    };
+    template?: {
+      name: string;
+      language: string;
+      components?: Array<unknown>;
+    };
+    interactiveList?: {
+      title: string;
+      body?: string;
+      buttonLabel?: string;
+      sections: Array<{
+        title?: string;
+        rows: Array<{
+          id: string;
+          title: string;
+          description?: string;
         }>;
       }>;
     };

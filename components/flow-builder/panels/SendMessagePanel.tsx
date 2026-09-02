@@ -37,6 +37,24 @@ interface Message {
   quickReplies?: QuickReply[];
   buttons?: Button[];
   carousel?: Carousel;
+  template?: {
+    name: string;
+    language: string;
+    components?: any[];
+  };
+  interactiveList?: {
+    title: string;
+    body?: string;
+    buttonLabel?: string;
+    sections: Array<{
+      title?: string;
+      rows: Array<{
+        id: string;
+        title: string;
+        description?: string;
+      }>;
+    }>;
+  };
 }
 
 interface SendMessagePanelData {
@@ -374,6 +392,64 @@ function MessageEditor({
               <p className="mt-1 text-[11px] text-muted-foreground/60">
                 Sends an image, video, or audio file with this message.
               </p>
+            </div>
+
+            {/* WhatsApp Specific Features */}
+            <div className="rounded-lg border border-border bg-card/50 p-3">
+              <div className="mb-2 flex items-center gap-1.5">
+                <LayoutGrid className="h-3 w-3 text-green-600" />
+                <label className="text-xs font-semibold text-foreground">WhatsApp Native Features</label>
+              </div>
+              
+              <div className="space-y-3">
+                <div>
+                  <label className="text-[11px] font-medium text-muted-foreground">Template Name (Overrides text content)</label>
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="hello_world"
+                      value={message.template?.name || ""}
+                      onChange={(e) =>
+                        onChange({
+                          ...message,
+                          template: e.target.value ? { ...message.template, name: e.target.value, language: message.template?.language || "en_US" } : undefined,
+                        })
+                      }
+                      className="w-full rounded border border-border bg-card px-2 py-1.5 text-xs text-foreground focus:border-blue-500 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      placeholder="en_US"
+                      value={message.template?.language || ""}
+                      onChange={(e) =>
+                        onChange({
+                          ...message,
+                          template: message.template ? { ...message.template, language: e.target.value } : undefined,
+                        })
+                      }
+                      className="w-20 rounded border border-border bg-card px-2 py-1.5 text-xs text-foreground focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-muted-foreground">Interactive List JSON (Overrides text content)</label>
+                  <textarea
+                    placeholder='{"title": "Options", "buttonLabel": "Select", "sections": [{"rows": [{"id": "1", "title": "Option 1"}]}]}'
+                    value={message.interactiveList ? JSON.stringify(message.interactiveList, null, 2) : ""}
+                    onChange={(e) => {
+                      try {
+                        const parsed = e.target.value ? JSON.parse(e.target.value) : undefined;
+                        onChange({ ...message, interactiveList: parsed });
+                      } catch (err) {
+                        // ignore parse errors while typing
+                      }
+                    }}
+                    rows={3}
+                    className="mt-1 w-full resize-y rounded border border-border bg-card px-2 py-1.5 text-xs font-mono text-foreground focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Quick Replies */}

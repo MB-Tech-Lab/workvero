@@ -22,14 +22,20 @@ interface CarouselElement {
 interface MessageContent {
   text?: string;
   imageUrl?: string;
+  mediaUrl?: string;
+  mediaType?: string;
   quickReplies?: QuickReply[];
   buttons?: Button[];
   carousel?: { elements: CarouselElement[] };
+  template?: unknown;
+  interactiveList?: unknown;
 }
 
 interface AdaptedMessage {
   text: string;
   imageUrl?: string;
+  mediaUrl?: string;
+  mediaType?: string;
   quickReplies?: QuickReply[];
   buttons?: Button[];
   /** Generic template carousel (Facebook/Instagram) */
@@ -47,6 +53,10 @@ interface AdaptedMessage {
       }>;
     }>;
   };
+  /** Native WhatsApp Template */
+  whatsappTemplate?: unknown;
+  /** Native WhatsApp Interactive List */
+  interactiveList?: unknown;
   /** Telegram-native keyboard markup */
   replyMarkup?: {
     type: "inline_keyboard" | "reply_keyboard";
@@ -91,7 +101,16 @@ function adaptForMeta(content: MessageContent): AdaptedMessage {
   const result: AdaptedMessage = {
     text: content.text || "",
     imageUrl: content.imageUrl,
+    mediaUrl: content.mediaUrl,
+    mediaType: content.mediaType,
   };
+
+  if (content.template) {
+    result.whatsappTemplate = content.template;
+  }
+  if (content.interactiveList) {
+    result.interactiveList = content.interactiveList;
+  }
 
   // Carousel takes priority: send as generic template
   if (content.carousel?.elements?.length) {
@@ -129,6 +148,10 @@ function adaptForMeta(content: MessageContent): AdaptedMessage {
  * rejected by Meta or arrive with the link stripped. Those degrade to text.
  */
 function adaptForWhatsApp(content: MessageContent): AdaptedMessage {
+  if (content.template || content.interactiveList) {
+    return adaptForMeta(content);
+  }
+
   if (content.carousel?.elements?.length) {
     return adaptCarouselToText(
       content.carousel.elements,

@@ -225,6 +225,10 @@ export function MessageThread({
       sent_by_node_id: null,
       sent_by_user_id: null,
       status: "pending",
+      interactive_payload: null,
+      interactive_reply_id: null,
+      template_name: null,
+      media_type: null,
       created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimisticMessage]);

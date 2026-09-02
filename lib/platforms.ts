@@ -7,6 +7,7 @@ export const PLATFORMS = [
   "instagram",
   "facebook",
   "whatsapp",
+  "meta_whatsapp",
   "twitter",
   "telegram",
   "bluesky",
@@ -18,7 +19,8 @@ export type Platform = (typeof PLATFORMS)[number];
 export const PLATFORM_LABELS: Record<Platform, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
-  whatsapp: "WhatsApp",
+  whatsapp: "WhatsApp (Zernio)",
+  meta_whatsapp: "WhatsApp (Native)",
   twitter: "X / Twitter",
   telegram: "Telegram",
   bluesky: "Bluesky",

@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { WhatsAppConfig } from "@/components/settings/whatsapp-config";
+import { TemplateManager } from "@/components/settings/template-manager";
 
 interface WorkspaceSettings {
   id: string;
@@ -407,6 +409,20 @@ export function SettingsView({
                 No global keywords configured
               </p>
             )}
+          </section>
+
+          <hr className="border-border" />
+
+          {/* Native WhatsApp Configuration */}
+          <section>
+            <div className="flex items-center gap-2 mb-4">
+              <Plug className="h-4 w-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold">Native WhatsApp Configuration</h2>
+            </div>
+            <div className="space-y-8">
+              <WhatsAppConfig workspaceId={workspace.id} canEditSettings={true} />
+              <TemplateManager workspaceId={workspace.id} canEditSettings={true} />
+            </div>
           </section>
 
           <hr className="border-border" />

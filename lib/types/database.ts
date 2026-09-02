@@ -67,6 +67,135 @@ export interface SequenceStep {
 export interface Database {
   public: {
     Tables: {
+      message_templates: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          name: string;
+          category: string;
+          language: string | null;
+          header_type: string | null;
+          header_content: string | null;
+          header_handle: string | null;
+          header_media_url: string | null;
+          body_text: string;
+          footer_text: string | null;
+          buttons: Json | null;
+          sample_values: Json | null;
+          status: string | null;
+          meta_template_id: string | null;
+          quality_score: string | null;
+          rejected_reason: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          name: string;
+          category: string;
+          language?: string | null;
+          header_type?: string | null;
+          header_content?: string | null;
+          header_handle?: string | null;
+          header_media_url?: string | null;
+          body_text: string;
+          footer_text?: string | null;
+          buttons?: Json | null;
+          sample_values?: Json | null;
+          status?: string | null;
+          meta_template_id?: string | null;
+          quality_score?: string | null;
+          rejected_reason?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          name?: string;
+          category?: string;
+          language?: string | null;
+          header_type?: string | null;
+          header_content?: string | null;
+          header_handle?: string | null;
+          header_media_url?: string | null;
+          body_text?: string;
+          footer_text?: string | null;
+          buttons?: Json | null;
+          sample_values?: Json | null;
+          status?: string | null;
+          meta_template_id?: string | null;
+          quality_score?: string | null;
+          rejected_reason?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_templates_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      whatsapp_config: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          channel_id: string;
+          phone_number_id: string;
+          waba_id: string | null;
+          verify_token: string;
+          access_token: string | null;
+          mirror_inbound_media: boolean;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          channel_id: string;
+          phone_number_id: string;
+          waba_id?: string | null;
+          verify_token: string;
+          access_token?: string | null;
+          mirror_inbound_media?: boolean;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          channel_id?: string;
+          phone_number_id?: string;
+          waba_id?: string | null;
+          verify_token?: string;
+          access_token?: string | null;
+          mirror_inbound_media?: boolean;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_config_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "whatsapp_config_channel_id_fkey";
+            columns: ["channel_id"];
+            isOneToOne: false;
+            referencedRelation: "channels";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       workspaces: {
         Row: {
           id: string;
@@ -653,6 +782,45 @@ export interface Database {
           },
         ];
       };
+      message_reactions: {
+        Row: {
+          id: string;
+          message_id: string;
+          conversation_id: string;
+          actor_type: string;
+          actor_id: string;
+          emoji: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          message_id: string;
+          conversation_id: string;
+          actor_type?: string;
+          actor_id: string;
+          emoji: string;
+          created_at?: string;
+        };
+        Update: {
+          emoji?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_reactions_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_reactions_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       messages: {
         Row: {
           id: string;
@@ -668,6 +836,10 @@ export interface Database {
           sent_by_node_id: string | null;
           sent_by_user_id: string | null;
           status: MessageStatus;
+          interactive_payload: Json | null;
+          interactive_reply_id: string | null;
+          template_name: string | null;
+          media_type: string | null;
           created_at: string;
         };
         Insert: {
@@ -684,11 +856,31 @@ export interface Database {
           sent_by_node_id?: string | null;
           sent_by_user_id?: string | null;
           status?: MessageStatus;
+          interactive_payload?: Json | null;
+          interactive_reply_id?: string | null;
+          template_name?: string | null;
+          media_type?: string | null;
           created_at?: string;
         };
         Update: {
-          status?: MessageStatus;
+          id?: string;
+          conversation_id?: string;
+          direction?: MessageDirection;
+          text?: string | null;
+          attachments?: Json | null;
+          quick_reply_payload?: string | null;
+          postback_payload?: string | null;
+          callback_data?: string | null;
           platform_message_id?: string | null;
+          sent_by_flow_id?: string | null;
+          sent_by_node_id?: string | null;
+          sent_by_user_id?: string | null;
+          status?: MessageStatus;
+          interactive_payload?: Json | null;
+          interactive_reply_id?: string | null;
+          template_name?: string | null;
+          media_type?: string | null;
+          created_at?: string;
         };
         Relationships: [
           {
@@ -1078,6 +1270,13 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
+      bump_conversation_on_inbound: {
+        Args: {
+          p_conversation_id: string;
+          p_last_message_text: string;
+        };
+        Returns: undefined;
+      };
       increment_unread: {
         Args: {
           conv_id: string;

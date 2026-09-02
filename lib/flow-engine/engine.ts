@@ -502,55 +502,115 @@ async function executeSendMessage(
         ? [{ type: mediaType || "image", url: mediaUrl }]
         : undefined;
 
-      // Build the API body with rich messaging fields
-      const body: Record<string, unknown> = {
-        accountId: lateAccountId,
-        message: text,
-      };
-      // Actually send the media to the recipient. Previously the attachment was only
-      // stored locally and never included in the send body, so flow media never
-      // reached the contact.
-      if (mediaUrl) {
-        body.attachmentUrl = mediaUrl;
-        body.attachmentType = mediaType || "image";
-      }
+      if (context.platform === "meta_whatsapp") {
+        const { sendMessageToConversation } = await import("@/lib/whatsapp/send-message");
+        let messageType = "text";
+        if (mediaUrl) {
+          messageType = mediaType || "image";
+        } else if (adapted.whatsappTemplate) {
+          messageType = "template";
+        } else if (adapted.interactiveList || adapted.buttons?.length) {
+          messageType = "interactive";
+        }
 
-      if (adapted.buttons?.length) {
-        body.buttons = adapted.buttons;
-      }
-      if (adapted.quickReplies?.length) {
-        body.quickReplies = adapted.quickReplies;
-      }
-      if (adapted.template) {
-        body.template = adapted.template;
-      }
-      if (adapted.replyMarkup) {
-        body.replyMarkup = adapted.replyMarkup;
-      }
+        let interactivePayload: any = null;
+        if (adapted.interactiveList) {
+          const list = adapted.interactiveList as any;
+          interactivePayload = {
+            kind: "list" as const,
+            header: list.title || undefined,
+            body: list.body || text,
+            button_label: list.buttonLabel || "Options",
+            sections: list.sections
+          };
+        } else if (adapted.buttons?.length) {
+          interactivePayload = {
+            kind: "buttons" as const,
+            body: text || "Select an option:",
+            buttons: adapted.buttons.map((b: any) => ({
+              id: b.payload || b.title,
+              title: b.title
+            }))
+          };
+        }
 
-      const response = await zernio.messages.sendInboxMessage({
-        path: { conversationId: lateConversationId },
-        body: body as Parameters<typeof zernio.messages.sendInboxMessage>[0]["body"],
-      });
+        const template = adapted.whatsappTemplate as any;
 
-      // Store outbound message
-      await supabase.from("messages").insert({
-        conversation_id: context.conversationId,
-        direction: "outbound",
-        text,
-        attachments: attachments || null,
-        sent_by_flow_id: context.flowId,
-        sent_by_node_id: null,
-        platform_message_id: response.data?.data?.messageId || null,
-        status: "sent",
-      });
+        const result = await sendMessageToConversation(supabase, context.workspaceId, {
+          conversationId: context.conversationId,
+          messageType,
+          contentText: text,
+          mediaUrl: mediaUrl || null,
+          templateName: template?.name || null,
+          templateLanguage: template?.language || null,
+          templateMessageParams: template ? { components: template.components } : null,
+          interactivePayload,
+        });
 
-      await supabase.from("analytics_events").insert({
-        workspace_id: context.workspaceId,
-        flow_id: context.flowId,
-        contact_id: context.contactId,
-        event_type: "message_sent",
-      });
+        // Update the sent_by_flow_id and analytics for the newly created message
+        await supabase.from("messages").update({
+          sent_by_flow_id: context.flowId,
+          sent_by_node_id: null,
+        }).eq("id", result.messageId);
+
+        await supabase.from("analytics_events").insert({
+          workspace_id: context.workspaceId,
+          flow_id: context.flowId,
+          contact_id: context.contactId,
+          event_type: "message_sent",
+        });
+
+      } else {
+        // Build the API body with rich messaging fields
+        const body: Record<string, unknown> = {
+          accountId: lateAccountId,
+          message: text,
+        };
+        // Actually send the media to the recipient. Previously the attachment was only
+        // stored locally and never included in the send body, so flow media never
+        // reached the contact.
+        if (mediaUrl) {
+          body.attachmentUrl = mediaUrl;
+          body.attachmentType = mediaType || "image";
+        }
+
+        if (adapted.buttons?.length) {
+          body.buttons = adapted.buttons;
+        }
+        if (adapted.quickReplies?.length) {
+          body.quickReplies = adapted.quickReplies;
+        }
+        if (adapted.template) {
+          body.template = adapted.template;
+        }
+        if (adapted.replyMarkup) {
+          body.replyMarkup = adapted.replyMarkup;
+        }
+
+        const response = await zernio.messages.sendInboxMessage({
+          path: { conversationId: lateConversationId },
+          body: body as Parameters<typeof zernio.messages.sendInboxMessage>[0]["body"],
+        });
+
+        // Store outbound message
+        await supabase.from("messages").insert({
+          conversation_id: context.conversationId,
+          direction: "outbound",
+          text,
+          attachments: attachments || null,
+          sent_by_flow_id: context.flowId,
+          sent_by_node_id: null,
+          platform_message_id: response.data?.data?.messageId || null,
+          status: "sent",
+        });
+
+        await supabase.from("analytics_events").insert({
+          workspace_id: context.workspaceId,
+          flow_id: context.flowId,
+          contact_id: context.contactId,
+          event_type: "message_sent",
+        });
+      }
     } catch (error) {
       console.error("Failed to send message:", error);
       await supabase.from("messages").insert({

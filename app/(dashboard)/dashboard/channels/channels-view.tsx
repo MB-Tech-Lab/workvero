@@ -82,6 +82,11 @@ export function ChannelsView({
   }, [showPlatformPicker]);
 
   async function handleConnect(platform: Platform) {
+    if (platform === "whatsapp") {
+      window.location.href = "/dashboard/settings?tab=whatsapp";
+      return;
+    }
+    
     setConnecting(platform);
     try {
       const res = await fetch("/api/v1/channels/connect", {
