@@ -45,7 +45,7 @@ Workvero — Make work work for you. We are an open-source alternative to ManyCh
 1. **Clone the repo**
 
 ```bash
-git clone https://github.com/zernio-dev/workvero.git
+git clone https://github.com/MB-Tech-Lab/workvero.git
 cd workvero
 npm install
 ```

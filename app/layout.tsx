@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
   title: {
-    default: "Workvero — Make work work for you.",
+    default: "Workvero — Turn conversations into customers",
     template: "%s | Workvero",
   },
   description:
-    "Automate DMs, comments, and flows across Instagram, Facebook, WhatsApp, Telegram, X, Bluesky, and Reddit. Free, self-hostable, and open source.",
-  metadataBase: new URL("https://workvero.com"),
+    "Workvero helps businesses automate conversations, capture leads, manage contacts, and follow up across WhatsApp and social channels from one workspace.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   openGraph: {
-    title: "Workvero — Make work work for you.",
+    title: "Workvero — Turn conversations into customers",
     description:
-      "Automate DMs, comments, and flows across Instagram, Facebook, WhatsApp, Telegram, X, Bluesky, and Reddit. Free, self-hostable, and open source.",
-    url: "https://workvero.com",
+      "Workvero helps businesses automate conversations, capture leads, manage contacts, and follow up across WhatsApp and social channels from one workspace.",
+    url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
     siteName: "Workvero",
     type: "website",
   },
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Workvero — Make work work for you.",
     description:
-      "Automate DMs, comments, and flows across 7 platforms. Free, self-hostable, open source.",
+      "AI-powered social messaging automation with visual workflows, Native WhatsApp, unified Inbox, and CRM.",
   },
   icons: {
     icon: [
