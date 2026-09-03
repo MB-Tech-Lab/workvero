@@ -1,13 +1,4 @@
--- =============================================
--- WORKVERO - COMBINED MIGRATIONS
--- Generated from supabase/migrations/*.sql, in order.
--- Paste this entire file into Supabase SQL Editor
--- https://supabase.com/dashboard/project/_/sql/new
--- =============================================
-
--- ============================================================
 -- 00001_INITIAL_SCHEMA.SQL
--- ============================================================
 -- Enable UUID extension
 create extension if not exists "uuid-ossp";
 
@@ -338,10 +329,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function handle_new_user();
 
-
--- ============================================================
 -- 00002_RLS_POLICIES.SQL
--- ============================================================
 -- ============================================================
 -- ROW LEVEL SECURITY POLICIES
 -- ============================================================
@@ -681,10 +669,7 @@ create policy "Users can insert analytics in their workspaces"
   on analytics_events for insert
   with check (is_workspace_member(workspace_id));
 
-
--- ============================================================
 -- 00003_RPC_FUNCTIONS.SQL
--- ============================================================
 -- ============================================================
 -- RPC FUNCTIONS
 -- ============================================================
@@ -723,10 +708,7 @@ begin
 end;
 $$ language plpgsql security definer;
 
-
--- ============================================================
 -- 00004_COMMENT_AUTOMATION.SQL
--- ============================================================
 -- ============================================================
 -- COMMENT AUTOMATION
 -- ============================================================
@@ -775,10 +757,7 @@ create policy "Users can view comment logs in their workspace"
     )
   );
 
-
--- ============================================================
 -- 00005_SEQUENCES.SQL
--- ============================================================
 -- Sequences: drip campaigns
 CREATE TABLE IF NOT EXISTS sequences (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -822,10 +801,7 @@ CREATE POLICY "enrollments_via_sequence" ON sequence_enrollments
     )
   );
 
-
--- ============================================================
 -- 00006_WORKSPACE_INVITES.SQL
--- ============================================================
 -- ============================================================
 -- WORKSPACE INVITES
 -- ============================================================
@@ -881,25 +857,16 @@ CREATE POLICY "workspace_invites_update" ON workspace_invites
     email = (SELECT email FROM auth.users WHERE id = auth.uid())
   );
 
-
--- ============================================================
 -- 00007_OPENAI_API_KEY.SQL
--- ============================================================
 -- Add OpenAI API key column to workspaces
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS openai_api_key TEXT;
 
-
--- ============================================================
 -- 00008_AI_PROVIDER.SQL
--- ============================================================
 -- Rename openai_api_key to ai_api_key and add ai_provider column
 ALTER TABLE workspaces RENAME COLUMN openai_api_key TO ai_api_key;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS ai_provider TEXT NOT NULL DEFAULT 'openai';
 
-
--- ============================================================
 -- 00009_FIX_BROADCAST_RLS.SQL
--- ============================================================
 -- Fix broadcast_recipients: add INSERT/UPDATE/DELETE policies
 CREATE POLICY "Users can insert broadcast recipients" ON broadcast_recipients
   FOR INSERT WITH CHECK (
@@ -930,10 +897,7 @@ CREATE POLICY "Authenticated users can read jobs" ON scheduled_jobs
 CREATE POLICY "Authenticated users can update jobs" ON scheduled_jobs
   FOR UPDATE USING (auth.uid() IS NOT NULL);
 
-
--- ============================================================
 -- 00010_FLOW_VERSIONS.SQL
--- ============================================================
 -- Flow version history: stores a snapshot of nodes/edges on each publish
 create table flow_versions (
   id uuid primary key default uuid_generate_v4(),
@@ -969,19 +933,13 @@ create policy "flow_versions_insert" on flow_versions for insert
       and wm.user_id = auth.uid()
   ));
 
-
--- ============================================================
 -- 00011_WORKSPACE_WEBHOOK_SECRET.SQL
--- ============================================================
 -- Add workspace-level webhook secret for Zernio HMAC signature verification.
 -- Zernio exposes a single webhook per profile/API key, so the secret lives at the
 -- workspace level (not per-channel). Used by /api/webhooks/late to verify signatures.
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS webhook_secret TEXT;
 
-
--- ============================================================
 -- 00012_WEBHOOK_EVENTS.SQL
--- ============================================================
 -- Idempotency ledger for inbound Zernio webhook deliveries. Zernio retries a
 -- delivery with the same event id whenever our 200 doesn't arrive within its 5s
 -- timeout; /api/webhooks/late claims the id here before processing so retries
@@ -996,10 +954,7 @@ CREATE INDEX IF NOT EXISTS webhook_events_received_at_idx ON webhook_events (rec
 
 ALTER TABLE webhook_events ENABLE ROW LEVEL SECURITY;
 
-
--- ============================================================
 -- 00013_SEQUENCE_ENROLLMENTS_CHANNEL_CASCADE.SQL
--- ============================================================
 -- sequence_enrollments.channel_id was declared without an ON DELETE action
 -- (00005_sequences.sql), so deleting a channel with enrollments failed with a
 -- 23503 FK violation. Every other channel FK cascades (or sets null); align
@@ -1009,10 +964,7 @@ ALTER TABLE sequence_enrollments
   ADD CONSTRAINT sequence_enrollments_channel_id_fkey
     FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE;
 
-
--- ============================================================
 -- 00014_SCHEDULED_JOBS_CLAIMED_AT.SQL
--- ============================================================
 -- The cron claims a job by flipping status to 'processing'. If that UPDATE
 -- commits but the response is lost, the job is stranded: the fetch only read
 -- 'pending' rows. claimed_at lets the cron reclaim 'processing' jobs whose
@@ -1022,10 +974,7 @@ ALTER TABLE scheduled_jobs ADD COLUMN claimed_at timestamptz;
 CREATE INDEX idx_scheduled_jobs_processing ON scheduled_jobs(claimed_at)
   WHERE status = 'processing';
 
-
--- ============================================================
 -- 00015_BACKFILL_CLAIMED_AT.SQL
--- ============================================================
 -- 00014 added claimed_at but did not backfill rows already stuck in
 -- 'processing', and old-code invocations claim without stamping it. Stamp
 -- existing NULL claims so the cron's staleness clock (claimed_at older than
@@ -1036,10 +985,7 @@ UPDATE scheduled_jobs
 SET claimed_at = now()
 WHERE status = 'processing' AND claimed_at IS NULL;
 
-
--- ============================================================
 -- 00016_WHATSAPP_CHANNEL_PLATFORM.SQL
--- ============================================================
 -- WhatsApp was advertised on the site, offered in the channel picker and
 -- already handled by the flow engine, but 00001's platform check constraint
 -- never listed it, so the channel row could not be stored (issue #16).
@@ -1048,10 +994,7 @@ ALTER TABLE channels DROP CONSTRAINT IF EXISTS channels_platform_check;
 ALTER TABLE channels ADD CONSTRAINT channels_platform_check
   CHECK (platform IN ('facebook', 'instagram', 'twitter', 'telegram', 'bluesky', 'reddit', 'whatsapp'));
 
-
--- ============================================================
 -- 00017_NATIVE_WHATSAPP_INTEGRATION.SQL
--- ============================================================
 -- Add meta_whatsapp to channel platforms
 ALTER TABLE channels DROP CONSTRAINT IF EXISTS channels_platform_check;
 ALTER TABLE channels ADD CONSTRAINT channels_platform_check
@@ -1088,10 +1031,7 @@ ALTER TABLE messages
 ADD COLUMN IF NOT EXISTS interactive_payload jsonb,
 ADD COLUMN IF NOT EXISTS template_name text;
 
-
--- ============================================================
 -- 00018_WHATSAPP_MESSAGE_TEMPLATES.SQL
--- ============================================================
 -- ============================================================
 -- MESSAGE_TEMPLATES
 -- Native WhatsApp message templates ported from WA CRM
@@ -1137,10 +1077,7 @@ CREATE POLICY "Users can manage templates in their workspaces" ON message_templa
 DROP TRIGGER IF EXISTS set_updated_at ON message_templates;
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON message_templates FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
-
--- ============================================================
 -- 00019_WHATSAPP_CONFIG_RLS.SQL
--- ============================================================
 -- ============================================================
 -- RLS POLICIES FOR NATIVE WHATSAPP CONFIG
 -- Enable RLS and define policies for whatsapp_config table
@@ -1158,10 +1095,7 @@ CREATE POLICY "Users can manage whatsapp config in their workspaces" ON whatsapp
   FOR ALL
   USING (workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = auth.uid() AND role IN ('owner', 'admin')));
 
-
--- ============================================================
 -- 00020_USER_PHONE_METADATA.SQL
--- ============================================================
 -- Migration: 00020_user_phone_metadata.sql
 -- Description: Ensures handle_new_user accommodates user metadata phone numbers gracefully
 -- while preserving auto-creation of workspace and workspace membership for new users.
