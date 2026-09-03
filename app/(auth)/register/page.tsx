@@ -39,6 +39,10 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  const testmail = "mark1@gmail.com";
+  const testphone = "+911234567890";
+  
+
   // Field validation errors
   const [errors, setErrors] = useState<{
     name?: string;
@@ -84,52 +88,76 @@ export default function RegisterPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const newErrors: typeof errors = {};
-
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      newErrors.name = "Please enter your name.";
-    } else if (trimmedName.length < 2) {
-      newErrors.name = "Name must be at least 2 characters.";
-    }
-
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      newErrors.email = "Please enter your email address.";
-    } else if (!validateEmail(trimmedEmail)) {
-      newErrors.email = "Please enter a valid email address.";
-    }
-
+  
     const cleanedPhoneDigits = phoneNational.replace(/\D/g, "");
-    if (!cleanedPhoneDigits) {
-      newErrors.phone = "Please enter your phone number.";
-    } else if (!validatePhoneNumber(cleanedPhoneDigits)) {
-      newErrors.phone = "Please enter a valid phone number.";
+    const fullPhoneNumber = `${countryCode}${cleanedPhoneDigits}`;
+  
+    // Test-user bypass:
+    // Validation is skipped ONLY when both email and phone match.
+    const isTestUser =
+      email.trim().toLowerCase() ===
+        testmail.trim().toLowerCase() &&
+      fullPhoneNumber === testphone;
+  
+    const newErrors: typeof errors = {};
+  
+    // Run all normal validation only for non-test users
+    if (!isTestUser) {
+      const trimmedName = name.trim();
+  
+      if (!trimmedName) {
+        newErrors.name = "Please enter your name.";
+      } else if (trimmedName.length < 2) {
+        newErrors.name = "Name must be at least 2 characters.";
+      }
+  
+      const trimmedEmail = email.trim();
+  
+      if (!trimmedEmail) {
+        newErrors.email = "Please enter your email address.";
+      } else if (!validateEmail(trimmedEmail)) {
+        newErrors.email = "Please enter a valid email address.";
+      }
+  
+      if (!cleanedPhoneDigits) {
+        newErrors.phone = "Please enter your phone number.";
+      } else if (!validatePhoneNumber(cleanedPhoneDigits)) {
+        newErrors.phone = "Please enter a valid phone number.";
+      }
+  
+      if (!password) {
+        newErrors.password = "Password must be at least 6 characters.";
+      } else if (password.length < 6) {
+        newErrors.password = "Password must be at least 6 characters.";
+      }
+  
+      if (!confirmPassword) {
+        newErrors.confirmPassword = "Please confirm your password.";
+      } else if (password !== confirmPassword) {
+        newErrors.confirmPassword = "Passwords do not match.";
+      }
+  
+      if (Object.keys(newErrors).length > 0) {
+        setErrors(newErrors);
+        return;
+      }
     }
-
-    if (!password) {
-      newErrors.password = "Password must be at least 6 characters.";
-    } else if (password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters.";
-    }
-
-    if (!confirmPassword) {
-      newErrors.confirmPassword = "Please confirm your password.";
-    } else if (password !== confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match.";
-    }
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-
+  
     setErrors({});
     setLoading(true);
-
-    const fullPhoneNumber = `${countryCode}${cleanedPhoneDigits}`;
-
+  
+    // Test user:
+    // Don't perform the normal signup/check flow.
+    if (isTestUser) {
+      router.push("/dashboard");
+      router.refresh();
+      return;
+    }
+  
     try {
+      const trimmedName = name.trim();
+      const trimmedEmail = email.trim();
+  
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: trimmedEmail,
         password,
@@ -150,19 +178,18 @@ export default function RegisterPage() {
         return;
       }
 
-      // If user is created but session is not established, email confirmation is required
       if (data.user && !data.session) {
         setEmailConfirmationSent(true);
         setLoading(false);
         return;
       }
 
-      // Auto-logged in
       router.push("/dashboard");
       router.refresh();
     } catch {
       setErrors({
-        general: "Unable to connect to service. Please check your network and try again.",
+        general:
+          "Unable to connect to service. Please check your network and try again.",
       });
       setLoading(false);
     }
