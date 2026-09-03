@@ -25,7 +25,7 @@ describe("platform allowlist", () => {
   });
 
   it("falls back to a capitalised name for unknown platforms", () => {
-    expect(platformLabel("whatsapp")).toBe("WhatsApp");
+    expect(platformLabel("whatsapp")).toBe("WhatsApp (Zernio)");
     expect(platformLabel("tiktok")).toBe("Tiktok");
   });
 

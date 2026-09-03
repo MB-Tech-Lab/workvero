@@ -96,11 +96,10 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "document",
-          content_text: "Q3 statement.pdf",
-          media_url: "/api/whatsapp/media/999",
+          text: "Q3 statement.pdf",
+          attachments: [{ type: "document", url: "/api/whatsapp/media/999" }],
           created_at: AT,
-        },
+        } as any,
         "application/pdf",
       ),
     ).toBe("Q3 statement.pdf");
@@ -110,10 +109,10 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "document",
-          content_text: "../../../.ssh/authorized_keys.txt",
+          text: "../../../.ssh/authorized_keys.txt",
+          attachments: [{ type: "document" }],
           created_at: AT,
-        },
+        } as any,
         "text/plain",
       ),
     ).toBe("authorized_keys.txt");
@@ -123,12 +122,10 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "document",
-          content_text: "here is the thing you asked for",
-          media_url:
-            "https://x.supabase.co/storage/v1/object/public/chat-media/account-a/1770000000000-contract.pdf",
+          text: "here is the thing you asked for",
+          attachments: [{ type: "document", url: "https://x.supabase.co/storage/v1/object/public/chat-media/account-a/1770000000000-contract.pdf" }],
           created_at: AT,
-        },
+        } as any,
         "application/pdf",
       ),
     ).toBe("contract.pdf");
@@ -139,12 +136,10 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "image",
-          content_text: "is this the right cat.jpg",
-          media_url:
-            "https://x.supabase.co/storage/v1/object/public/chat-media/account-a/1770000000000-tabby.png",
+          text: "is this the right cat.jpg",
+          attachments: [{ type: "image", url: "https://x.supabase.co/storage/v1/object/public/chat-media/account-a/1770000000000-tabby.png" }],
           created_at: AT,
-        },
+        } as any,
         "image/png",
       ),
     ).toBe("tabby.png");
@@ -153,10 +148,9 @@ describe("mediaFilename", () => {
   it("synthesises a timestamped name for inbound media", () => {
     const name = mediaFilename(
       {
-        content_type: "image",
-        media_url: "/api/whatsapp/media/1234567890123456",
-        created_at: AT,
-      },
+          attachments: [{ type: "image", url: "/api/whatsapp/media/1234567890123456" }],
+          created_at: AT,
+        } as any,
       "image/jpeg",
     );
     // Local time, so assert the shape rather than a fixed clock reading.
@@ -167,10 +161,9 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "audio",
-          media_url: "/api/whatsapp/media/42",
+          attachments: [{ type: "audio", url: "/api/whatsapp/media/42" }],
           created_at: AT,
-        },
+        } as any,
         undefined,
       ),
     ).toMatch(/^whatsapp-audio-\d{8}-\d{6}\.bin$/);
@@ -180,10 +173,10 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "video",
+          attachments: [{ type: "video" }],
           media_url: "/api/whatsapp/media/42",
           created_at: "not a date",
-        },
+        } as any,
         "video/mp4",
       ),
     ).toBe("whatsapp-video.mp4");
@@ -195,11 +188,9 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "audio",
-          media_url: "/api/whatsapp/media/42",
-          media_type: "audio/ogg; codecs=opus",
+          attachments: [{ type: "audio", url: "/api/whatsapp/media/42", media_type: "audio/ogg; codecs=opus" }],
           created_at: AT,
-        },
+        } as any,
         "",
       ),
     ).toMatch(/^whatsapp-audio-\d{8}-\d{6}\.ogg$/);
@@ -209,11 +200,9 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "image",
-          media_url: "/api/whatsapp/media/42",
-          media_type: "image/png",
+          attachments: [{ type: "image", url: "/api/whatsapp/media/42", media_type: "image/png" }],
           created_at: AT,
-        },
+        } as any,
         "application/octet-stream",
       ),
     ).toMatch(/\.png$/);
@@ -223,11 +212,9 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "image",
-          media_url: "/api/whatsapp/media/42",
-          media_type: "application/octet-stream",
+          attachments: [{ type: "image", url: "/api/whatsapp/media/42", media_type: "application/octet-stream" }],
           created_at: AT,
-        },
+        } as any,
         "image/jpeg",
       ),
     ).toMatch(/\.jpg$/);
@@ -239,13 +226,10 @@ describe("mediaFilename", () => {
     expect(
       mediaFilename(
         {
-          content_type: "document",
-          content_text: "have a look at this",
-          media_url:
-            "https://x.supabase.co/storage/v1/object/public/chat-media/account-a/inbound/1234567890123456-invoice.pdf",
-          media_type: "application/pdf",
+          text: "have a look at this",
+          attachments: [{ type: "document", url: "https://x.supabase.co/storage/v1/object/public/chat-media/account-a/inbound/1234567890123456-invoice.pdf", media_type: "application/pdf" }],
           created_at: AT,
-        },
+        } as any,
         "application/pdf",
       ),
     ).toBe("invoice.pdf");

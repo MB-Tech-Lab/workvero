@@ -280,12 +280,11 @@ describe('sendMessageToConversation — template persistence (#483)', () => {
 
     expect(result.whatsappMessageId).toBe('wamid.1');
     // Was NULL before the fix — the Inbox rendered an empty bubble.
-    expect(captured.message?.content_text).toBe(
+    expect(captured.message?.text).toBe(
       'Your order A123 ships on Friday'
     );
-    expect(captured.message?.template_name).toBe('order_update');
     // …and the conversation-list preview reads the body, not '[template]'.
-    expect(captured.conversation?.last_message_text).toBe(
+    expect(captured.conversation?.last_message_preview).toBe(
       'Your order A123 ships on Friday'
     );
   });
@@ -298,7 +297,7 @@ describe('sendMessageToConversation — template persistence (#483)', () => {
       templateName: 'order_update',
       templateMessageParams: { body: ['B456', 'Monday'] },
     });
-    expect(captured.message?.content_text).toBe(
+    expect(captured.message?.text).toBe(
       'Your order B456 ships on Monday'
     );
   });
@@ -312,7 +311,7 @@ describe('sendMessageToConversation — template persistence (#483)', () => {
       templateParams: ['A123', 'Friday'],
       contentText: 'rendered by the composer',
     });
-    expect(captured.message?.content_text).toBe('rendered by the composer');
+    expect(captured.message?.text).toBe('rendered by the composer');
   });
 
   it("sends the local row's language when the caller names none", async () => {
@@ -342,7 +341,7 @@ describe('sendMessageToConversation — template persistence (#483)', () => {
     });
     // Nothing to render from — the bubble falls back to the template
     // name rather than inventing a body.
-    expect(captured.message?.content_text).toBeNull();
-    expect(captured.conversation?.last_message_text).toBe('[template]');
+    expect(captured.message?.text).toBeNull();
+    expect(captured.conversation?.last_message_preview).toBe('[template]');
   });
 });

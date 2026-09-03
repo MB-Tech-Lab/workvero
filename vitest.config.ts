@@ -11,5 +11,9 @@ export default defineConfig({
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**"],
     environment: "node",
+    env: {
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000",
+      META_APP_SECRET: "test-secret"
+    }
   },
 });

@@ -77,13 +77,15 @@ export default function RegisterPage() {
       return "Password does not meet the required security level.";
     }
     if (lower.includes("rate limit") || lower.includes("too many requests")) {
-      return "Too many attempts. Please try again in a few minutes.";
+      return "Email delivery is temporarily rate limited. Please wait and try again.";
     }
     return "Something went wrong. Please try again.";
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
+
     const newErrors: typeof errors = {};
 
     const trimmedName = name.trim();
@@ -93,7 +95,7 @@ export default function RegisterPage() {
       newErrors.name = "Name must be at least 2 characters.";
     }
 
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail) {
       newErrors.email = "Please enter your email address.";
     } else if (!validateEmail(trimmedEmail)) {

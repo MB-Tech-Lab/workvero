@@ -4,18 +4,19 @@ import { collectMediaGallery, galleryIndexOf } from "./gallery";
 
 function msg(
   id: string,
-  content_type: ContentType,
-  overrides: Partial<Message> = {},
+  content_type: string,
+  overrides: any = {},
 ): Message {
   return {
     id,
     conversation_id: "conv-1",
-    sender_type: (overrides.sender_type ?? "customer") as SenderType,
-    content_type,
+    direction: overrides.sender_type === "agent" || overrides.sender_type === "bot" ? "outbound" : "inbound",
+    text: overrides.content_text !== undefined ? overrides.content_text : null,
+    attachments: overrides.media_url !== undefined ? [{ type: content_type, url: overrides.media_url }] : [{ type: content_type }],
     status: "delivered",
     created_at: "2026-08-04T10:00:00.000Z",
     ...overrides,
-  };
+  } as any;
 }
 
 describe("collectMediaGallery", () => {
