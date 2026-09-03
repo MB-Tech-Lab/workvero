@@ -146,13 +146,13 @@ export default function RegisterPage() {
     setErrors({});
     setLoading(true);
   
-    // Test user:
-    // Don't perform the normal signup/check flow.
-    if (isTestUser) {
-      router.push("/dashboard");
-      router.refresh();
-      return;
-    }
+    // // Test user:
+    // // Don't perform the normal signup/check flow.
+    // if (isTestUser) {
+    //   router.push("/dashboard");
+    //   router.refresh();
+    //   return;
+    // }
   
     try {
       const trimmedName = name.trim();
