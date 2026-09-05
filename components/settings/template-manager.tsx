@@ -26,7 +26,7 @@ export function TemplateManager({
         .select("*")
         .eq("workspace_id", workspaceId)
         .order("name", { ascending: true });
-        
+
       if (error) throw error;
       setTemplates(data || []);
     } catch (err) {
@@ -47,15 +47,15 @@ export function TemplateManager({
     try {
       setSyncing(true);
       setError(null);
-      
+
       const res = await fetch("/api/v1/whatsapp/templates/sync", {
         method: "POST",
       });
-      
+
       if (!res.ok) {
         throw new Error("Failed to sync templates");
       }
-      
+
       await fetchTemplates();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sync error");
@@ -77,9 +77,9 @@ export function TemplateManager({
           {syncing ? "Syncing..." : "Sync from Meta"}
         </button>
       </div>
-      
+
       {error && <div className="text-sm text-red-600">{error}</div>}
-      
+
       {loading ? (
         <div className="flex items-center justify-center p-8">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

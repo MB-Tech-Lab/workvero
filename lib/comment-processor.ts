@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/types/database";
 import { executeFlow } from "@/lib/flow-engine/engine";
-import { createZernioClient } from "@/lib/zernio-client";
+import { createWorkveroEngine } from "@/lib/workvero-engine";
 
 type Channel = Database["public"]["Tables"]["channels"]["Row"];
 type Trigger = Database["public"]["Tables"]["triggers"]["Row"];
@@ -171,21 +171,20 @@ export async function processComment({
     if (config.replyText) {
       const { data: workspace } = await supabase
         .from("workspaces")
-        .select("late_api_key_encrypted")
+        .select("id")
         .eq("id", channel.workspace_id)
         .single();
 
-      if (workspace?.late_api_key_encrypted) {
+      if (workspace) {
         try {
-          const zernio = createZernioClient(workspace.late_api_key_encrypted);
-          await zernio.comments.replyToInboxPost({
-            path: { postId: comment.postId },
-            body: {
-              accountId: channel.late_account_id,
-              message: config.replyText,
-              commentId: comment.id,
-            },
-          });
+          const engine = createWorkveroEngine();
+          await engine.comments.replyToPost(
+            { workspaceId: channel.workspace_id },
+            channel.provider_account_id,
+            comment.postId,
+            config.replyText,
+            comment.id
+          );
           replySent = true;
         } catch (err) {
           console.error("Failed to post comment reply:", err);
@@ -193,7 +192,7 @@ export async function processComment({
       }
     }
 
-    // Local conversation only — there is no Zernio DM conversation until the
+    // Local conversation only — there is no DM conversation until the
     // flow's privateReply node creates one, so late_conversation_id stays null
     // and sendMessage nodes in comment flows are no-ops until the contact replies.
     const { data: conversation } = await supabase
@@ -223,7 +222,6 @@ export async function processComment({
           contactId,
           conversationId: conversation.id,
           workspaceId: channel.workspace_id,
-          lateAccountId: channel.late_account_id,
           incomingMessage: {
             text: comment.text,
             sender: {

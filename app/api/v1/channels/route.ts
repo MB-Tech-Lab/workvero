@@ -1,32 +1,17 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-async function getWorkspace(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id, workspaces(*)")
-    .eq("user_id", user.id)
-    .limit(1)
-    .single();
-
-  if (!membership?.workspaces) return null;
-  return membership.workspaces;
-}
+import { apiGetWorkspace } from "@/lib/workspace";
 
 export async function GET() {
   const supabase = await createClient();
-  const workspace = await getWorkspace(supabase);
+  const workspace = await apiGetWorkspace(supabase);
   if (!workspace)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data: channels, error } = await supabase
     .from("channels")
-    .select("*")
+    .select("id, provider, provider_account_id, platform, created_at, updated_at")
     .eq("workspace_id", workspace.id)
     .order("created_at", { ascending: false });
 

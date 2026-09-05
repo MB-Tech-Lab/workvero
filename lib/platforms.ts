@@ -1,5 +1,5 @@
 /**
- * The platforms Workvero can drive. Zernio itself connects many more (TikTok,
+ * The platforms Workvero can drive.
  * YouTube, LinkedIn, ads accounts...), but only these expose the DM inbox that
  * flows, sequences and broadcasts are built on, so account sync skips the rest.
  */
@@ -19,7 +19,7 @@ export type Platform = (typeof PLATFORMS)[number];
 export const PLATFORM_LABELS: Record<Platform, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
-  whatsapp: "WhatsApp (Zernio)",
+  whatsapp: "WhatsApp",
   meta_whatsapp: "WhatsApp (Native)",
   twitter: "X / Twitter",
   telegram: "Telegram",

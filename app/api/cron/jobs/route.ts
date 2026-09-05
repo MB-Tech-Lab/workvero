@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createServiceClient();
 
-  // Prune the webhook idempotency ledger; ids only matter for Zernio's retry
+  // Prune the webhook idempotency ledger; ids only matter for the provider's retry
   // window (hours), so anything older than 48h is dead weight.
   await supabase
     .from("webhook_events")
@@ -149,7 +149,8 @@ export async function GET(request: NextRequest) {
       await supabase
         .from("scheduled_jobs")
         .update({ status: "completed" })
-        .eq("id", job.id);
+        .eq("id", job.id)
+        .eq("status", "processing");
       processed++;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
@@ -166,9 +167,10 @@ export async function GET(request: NextRequest) {
             attempts: job.attempts,
             last_error: errorMessage,
           })
-          .eq("id", job.id);
+          .eq("id", job.id)
+          .eq("status", "processing");
       } else if (job.attempts + 1 >= maxAttempts || err instanceof SessionCancelError) {
-        await failJobAndSettleSession({ supabase, job, errorMessage });
+        await failJobAndSettleSession({ supabase, job: { ...job, status: "processing" }, errorMessage });
       } else {
         // Retry with backoff
         const backoffMs = Math.pow(2, job.attempts + 1) * 5000;
@@ -180,7 +182,8 @@ export async function GET(request: NextRequest) {
             run_at: retryAt,
             last_error: errorMessage,
           })
-          .eq("id", job.id);
+          .eq("id", job.id)
+          .eq("status", "processing");
       }
       failed++;
     }
@@ -208,14 +211,15 @@ async function failJobAndSettleSession({
   onlyIfStuckOnDelayNode = false,
 }: {
   supabase: Awaited<ReturnType<typeof createServiceClient>>;
-  job: { id: string; type: string; payload: Json };
+  job: { id: string; type: string; payload: Json; status: string };
   errorMessage: string;
   onlyIfStuckOnDelayNode?: boolean;
 }) {
   await supabase
     .from("scheduled_jobs")
     .update({ status: "failed", last_error: errorMessage })
-    .eq("id", job.id);
+    .eq("id", job.id)
+    .eq("status", job.status as any);
 
   if (job.type === "send_broadcast") {
     await settleBroadcastRecipientAsFailed({ supabase, job, errorMessage });
@@ -379,16 +383,16 @@ async function processJob(
         conversationId: string;
         workspaceId: string;
         nodeId: string;
-        lateConversationId?: string | null;
-        lateAccountId?: string | null;
+
         variables?: Record<string, string> | null;
       };
 
-      // Check if session is still active
+      // Check if session is still active and belongs to the workspace
       const { data: session, error: sessionError } = await supabase
         .from("flow_sessions")
         .select("*")
         .eq("id", payload.sessionId)
+        .eq("workspace_id", payload.workspaceId)
         .eq("status", "active")
         .single();
 
@@ -448,8 +452,6 @@ async function processJob(
           contactId: payload.contactId,
           conversationId: payload.conversationId,
           workspaceId: payload.workspaceId,
-          lateConversationId: payload.lateConversationId || undefined,
-          lateAccountId: payload.lateAccountId || undefined,
           variables: payload.variables || undefined,
           incomingMessage: {},
         });
@@ -550,34 +552,35 @@ async function processJob(
 
       const { data: workspace } = await supabase
         .from("workspaces")
-        .select("late_api_key_encrypted")
+        .select("id")
         .eq("id", broadcast.workspace_id)
         .single();
 
-      if (!workspace?.late_api_key_encrypted) return;
+      if (!workspace) return;
 
-      const { createZernioClient } = await import("@/lib/zernio-client");
-      const zernio = createZernioClient(workspace.late_api_key_encrypted);
+      const { createWorkveroEngine } = await import("@/lib/workvero-engine");
+      const engine = createWorkveroEngine();
 
-      const channel = recipient.channels as { late_account_id: string } | null;
-      if (!channel) return;
+      const channel = (recipient.channels as unknown) as { id: string; provider: string; provider_account_id: string } | null;
+      if (!channel?.provider_account_id) return;
 
-      // Get the conversation for this contact+channel (need late_conversation_id)
+      // Get the conversation for this contact+channel
       const { data: conv } = await supabase
         .from("conversations")
-        .select("late_conversation_id")
+        .select("id")
         .eq("contact_id", recipient.contact_id)
         .eq("channel_id", recipient.channel_id)
         .single();
 
-      if (!conv?.late_conversation_id) return;
+      if (!conv?.id) return;
 
       const broadcastData = recipient.broadcasts as { message_content: { text?: string } } | null;
       const messageContent = broadcastData?.message_content;
 
-      // CAS to 'sending' before the API call so a crash between the send and
-      // the 'sent' write cannot cause a re-send when the job is reclaimed
-      // (the 'sending' branch above settles it as failed instead).
+      // The background job can race with user updates on the row. We use
+      // optimistic concurrency: the DB atomically transitions status from
+      // 'pending' to 'sending', returning the affected row. If zero rows
+      // match, another worker got here first, or a user canceled it.
       const { data: sendClaim, error: sendClaimError } = await supabase
         .from("broadcast_recipients")
         .update({ status: "sending" })
@@ -594,10 +597,17 @@ async function processJob(
       if (!sendClaim || sendClaim.length === 0) return;
 
       try {
-        await zernio.messages.sendInboxMessage({
-          path: { conversationId: conv.late_conversation_id },
-          body: { accountId: channel.late_account_id, message: messageContent?.text || "" },
-        });
+        await engine.messaging.sendInboxMessage(
+          {
+            workspaceId: workspace.id,
+            connectionId: channel.id,
+            provider: channel.provider,
+            providerAccountId: channel.provider_account_id
+          },
+          channel.id,
+          conv.id,
+          messageContent?.text || ""
+        );
 
         await supabase
           .from("broadcast_recipients")

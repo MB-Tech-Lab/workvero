@@ -41,7 +41,7 @@ function getDmLink(platform: Platform, username: string | null): { url: string |
     case "reddit":
       return handle ? { url: `https://reddit.com/message/compose/?to=${handle}`, label: `reddit.com/.../to=${handle}` } : { url: null, label: "" };
     case "whatsapp": {
-      // Zernio stores WhatsApp numbers display-formatted ("+34 902 80 82 90");
+      // Provider stores WhatsApp numbers display-formatted ("+34 902 80 82 90");
       // wa.me rejects anything but digits.
       const digits = handle.replace(/\D/g, "");
       return digits ? { url: `https://wa.me/${digits}`, label: `wa.me/${digits}` } : { url: null, label: "" };
@@ -86,7 +86,7 @@ export function ChannelsView({
       window.location.href = "/dashboard/settings?tab=whatsapp";
       return;
     }
-    
+
     setConnecting(platform);
     try {
       const res = await fetch("/api/v1/channels/connect", {
@@ -216,7 +216,7 @@ export function ChannelsView({
           <div>
             <h1 className="text-2xl font-bold">Channels</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Your connected social media accounts from Zernio
+              Your connected social media accounts
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -459,7 +459,7 @@ export function ChannelsView({
           channelToDelete?.display_name ??
           channelToDelete?.username ??
           (channelToDelete ? platformLabel(channelToDelete.platform) : "this channel")
-        } from Zernio and permanently deletes its conversations, contact links, and stats in Workvero. This cannot be undone.`}
+        } and permanently deletes its conversations, contact links, and stats. This cannot be undone.`}
         confirmLabel="Delete"
         destructive
         onConfirm={handleDelete}

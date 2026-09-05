@@ -140,6 +140,144 @@ export interface Database {
           }
         ];
       };
+      telegram_config: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          channel_id: string | null;
+          bot_id: string;
+          username: string;
+          bot_token: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          channel_id?: string | null;
+          bot_id: string;
+          username: string;
+          bot_token: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          channel_id?: string | null;
+          bot_id?: string;
+          username?: string;
+          bot_token?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "telegram_config_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "telegram_config_channel_id_fkey";
+            columns: ["channel_id"];
+            isOneToOne: true;
+            referencedRelation: "channels";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      facebook_config: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          channel_id: string | null;
+          page_id: string;
+          access_token: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          channel_id?: string | null;
+          page_id: string;
+          access_token: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          channel_id?: string | null;
+          page_id?: string;
+          access_token?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "facebook_config_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "facebook_config_channel_id_fkey";
+            columns: ["channel_id"];
+            isOneToOne: true;
+            referencedRelation: "channels";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      instagram_config: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          channel_id: string | null;
+          ig_user_id: string;
+          page_id: string;
+          access_token: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          channel_id?: string | null;
+          ig_user_id: string;
+          page_id: string;
+          access_token: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          channel_id?: string | null;
+          ig_user_id?: string;
+          page_id?: string;
+          access_token?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "instagram_config_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "instagram_config_channel_id_fkey";
+            columns: ["channel_id"];
+            isOneToOne: true;
+            referencedRelation: "channels";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       whatsapp_config: {
         Row: {
           id: string;
@@ -262,7 +400,8 @@ export interface Database {
           id: string;
           workspace_id: string;
           platform: Platform;
-          late_account_id: string;
+          provider: string;
+          provider_account_id: string;
           username: string | null;
           display_name: string | null;
           profile_picture: string | null;
@@ -278,7 +417,8 @@ export interface Database {
           id?: string;
           workspace_id: string;
           platform: Platform;
-          late_account_id: string;
+          provider: string;
+          provider_account_id: string;
           username?: string | null;
           display_name?: string | null;
           profile_picture?: string | null;
@@ -292,7 +432,8 @@ export interface Database {
         };
         Update: {
           platform?: Platform;
-          late_account_id?: string;
+          provider?: string;
+          provider_account_id?: string;
           username?: string | null;
           display_name?: string | null;
           profile_picture?: string | null;

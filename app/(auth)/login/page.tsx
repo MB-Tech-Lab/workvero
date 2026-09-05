@@ -33,7 +33,7 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
-    
+
     setError(null);
 
     const trimmedEmail = email.trim().toLowerCase();

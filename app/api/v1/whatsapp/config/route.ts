@@ -6,7 +6,7 @@ import {
   subscribeWabaToApp,
   verifyPhoneNumber,
 } from '@/lib/whatsapp/meta-api'
-import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
+import { encrypt, decrypt } from '@/lib/workvero-engine/core/encryption'
 
 /**
  * Resolve the caller's workspace_id from their profile. Inlined here
@@ -87,7 +87,7 @@ export async function GET() {
 
     const { data: config, error: configError } = await supabase
       .from('whatsapp_config')
-      .select('phone_number_id, access_token')
+      .select('phone_number_id, waba_id, mirror_inbound_media, access_token')
       .eq('workspace_id', workspaceId)
       .maybeSingle()
 
@@ -135,7 +135,15 @@ export async function GET() {
         phoneNumberId: config.phone_number_id,
         accessToken,
       })
-      return NextResponse.json({ connected: true, phone_info: phoneInfo })
+      return NextResponse.json({
+        connected: true,
+        phone_info: phoneInfo,
+        config: {
+          phone_number_id: config.phone_number_id,
+          waba_id: config.waba_id,
+          mirror_inbound_media: config.mirror_inbound_media
+        }
+      })
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown Meta API error'
       console.error('[whatsapp/config GET] Meta API verification failed:', message)
@@ -144,6 +152,11 @@ export async function GET() {
           connected: false,
           reason: 'meta_api_error',
           message: `Meta API rejected the credentials: ${message}`,
+          config: {
+            phone_number_id: config.phone_number_id,
+            waba_id: config.waba_id,
+            mirror_inbound_media: config.mirror_inbound_media
+          }
         },
         { status: 200 }
       )
@@ -386,13 +399,14 @@ export async function POST(request: Request) {
           .insert({
             workspace_id: workspaceId,
             platform: 'meta_whatsapp',
-            late_account_id: 'native_wa',
-            display_name: 'WhatsApp',
+            provider: 'meta',
+            provider_account_id: 'native_wa',
+            display_name: 'WhatsApp Business',
             is_active: true
           })
           .select('id')
           .single()
-        
+
         if (channelError || !newChannel) {
           console.error('Error creating channel:', channelError)
           return NextResponse.json({ error: 'Failed to create channel' }, { status: 500 })
@@ -494,6 +508,47 @@ export async function DELETE() {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in WhatsApp config DELETE:', error)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const supabase = await createClient()
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const workspaceId = await resolveWorkspaceId(supabase, user.id)
+    if (!workspaceId) {
+      return NextResponse.json(
+        { error: 'Your profile is not linked to an account.' },
+        { status: 403 },
+      )
+    }
+
+    const body = await request.json()
+    if (typeof body.mirror_inbound_media !== 'boolean') {
+      return NextResponse.json({ error: 'Invalid payload' }, { status: 400 })
+    }
+
+    const { error } = await supabase
+      .from('whatsapp_config')
+      .update({ mirror_inbound_media: body.mirror_inbound_media })
+      .eq('workspace_id', workspaceId)
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }

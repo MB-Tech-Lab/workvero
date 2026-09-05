@@ -18,14 +18,14 @@ describe("platform allowlist", () => {
   it("accepts supported platforms and rejects everything else", () => {
     expect(isSupportedPlatform("whatsapp")).toBe(true);
     expect(isSupportedPlatform("instagram")).toBe(true);
-    // Zernio connects these, Workvero has no inbox for them.
+    // Provider connects these, Workvero has no inbox for them.
     expect(isSupportedPlatform("tiktok")).toBe(false);
     expect(isSupportedPlatform("youtube")).toBe(false);
     expect(isSupportedPlatform(undefined)).toBe(false);
   });
 
   it("falls back to a capitalised name for unknown platforms", () => {
-    expect(platformLabel("whatsapp")).toBe("WhatsApp (Zernio)");
+    expect(platformLabel("whatsapp")).toBe("WhatsApp");
     expect(platformLabel("tiktok")).toBe("Tiktok");
   });
 

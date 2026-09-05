@@ -11,7 +11,6 @@ The open-source ManyChat alternative. Visual flow builder for Instagram, Faceboo
 
 Workvero — Make work work for you. We are an open-source alternative to ManyChat. Build visual chatbot flows, manage contacts, send broadcasts, run drip campaigns, and handle live chat conversations across 7 social media platforms.
 
-**Powered by [Zernio](https://zernio.com)** for OAuth, token refresh, rate limiting, and cross-platform messaging.
 
 ### Features
 
@@ -24,7 +23,7 @@ Workvero — Make work work for you. We are an open-source alternative to ManyCh
 - **Team Management** - Invite members, assign roles, manage permissions
 - **Multi-Platform** - Instagram, Facebook, WhatsApp, Telegram, Twitter/X, Bluesky, Reddit
   - WhatsApp needs a WhatsApp Business Account; Meta's signup flow creates one during connect. Meta only accepts free-form messages within 24 hours of the contact's last message, so auto-replies work while broadcasts and delayed sequence steps can be rejected outside that window (approved message templates are not supported yet).
-- **Connect Channels** - OAuth connection flow directly from Workvero (powered by Zernio)
+- **Connect Channels** - OAuth connection flow directly from Workvero
 - **Rich Messaging** - Buttons, quick replies, and carousel cards
 - **Comment-to-DM** - Automatically DM users who comment specific keywords
 - **Growth Tools** - Conversation starter links for each connected platform
@@ -37,7 +36,7 @@ Workvero — Make work work for you. We are an open-source alternative to ManyCh
 
 - Node.js 18+
 - A [Supabase](https://supabase.com) project (free tier works)
-- A [Zernio](https://zernio.com) API key (entered in Settings after setup)
+- A Provider API key (entered in Settings after setup)
 - A [Vercel AI Gateway](https://vercel.com/ai-gateway) key (optional, for AI node, entered in Settings or env)
 
 ### Setup
@@ -76,7 +75,7 @@ CRON_SECRET=your-cron-secret              # For sequence processor + job schedul
 # AI_GATEWAY_API_KEY=...                  # Optional, for self-hosted (Vercel handles this automatically)
 ```
 
-After starting the app, go to **Settings** to enter your Zernio API key and (optionally) AI Gateway key.
+After starting the app, go to **Settings** to enter your Provider API key and (optionally) AI Gateway key.
 
 4. **Run**
 
@@ -100,8 +99,8 @@ Recv.  Engine     Chat           Processor
    |    |    |    |    |    |
    +----+----+----+----+----+
         |         |         |
-    Supabase   Zernio API AI SDK
-  (PG + Auth   (7 platforms) (OpenAI /
+    Supabase   Provider API AI SDK
+  (PG + Auth                 (OpenAI /
   + Realtime)              Anthropic /
                            Google)
 ```
@@ -116,7 +115,7 @@ Recv.  Engine     Chat           Processor
 | AI | Vercel AI SDK + [AI Gateway](https://vercel.com/ai-gateway) |
 | UI | Tailwind CSS 4 |
 | Icons | @icons-pack/react-simple-icons |
-| Messaging | [Zernio API](https://zernio.com) |
+| Messaging | Provider API |
 
 ## Flow Node Types
 
@@ -174,9 +173,3 @@ Contributions are welcome! Please open an issue or submit a pull request.
 ## License
 
 MIT
-
-<p align="center">
-  <a href="https://zernio.com">
-    <img src="https://zernio.com/brand/powered-by-zernio.svg" alt="Powered by Zernio" width="180">
-  </a>
-</p>

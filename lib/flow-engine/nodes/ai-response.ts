@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database";
 import type { FlowExecutionContext, AiResponseNodeData } from "../types";
-import { createZernioClient } from "@/lib/zernio-client";
+import { createWorkveroEngine } from "@/lib/workvero-engine";
 import { generateText, createGateway } from "ai";
 
 // Halt the run: continuing would let a downstream Send Message deliver the
@@ -24,26 +24,24 @@ export async function executeAiResponse(
   context: FlowExecutionContext,
   sessionId: string
 ) {
-  // Get workspace for Zernio API key + AI Gateway key
+  // Get workspace for provider API key + AI Gateway key
   const { data: workspace } = await supabase
     .from("workspaces")
-    .select("late_api_key_encrypted, ai_api_key")
+    .select("ai_api_key")
     .eq("id", context.workspaceId)
     .single();
 
-  if (!workspace?.late_api_key_encrypted) {
-    console.error("No Zernio API key for workspace:", context.workspaceId);
+  if (!workspace) {
+    console.error("No workspace found:", context.workspaceId);
     return cancelRun(supabase, sessionId);
   }
 
-  const zernio = createZernioClient(workspace.late_api_key_encrypted);
+  const engine = createWorkveroEngine();
 
-  // Resolve late_account_id from channel if not in context
-  let lateAccountId = context.lateAccountId;
-  if (!lateAccountId) {
+  if (!context.platform) {
     const { data: channel } = await supabase
       .from("channels")
-      .select("late_account_id, platform")
+      .select("platform")
       .eq("id", context.channelId)
       .single();
 
@@ -51,26 +49,12 @@ export async function executeAiResponse(
       console.error("No channel found for id:", context.channelId);
       return cancelRun(supabase, sessionId);
     }
-    lateAccountId = channel.late_account_id;
-    if (!context.platform) {
-      context.platform = channel.platform as FlowExecutionContext["platform"];
-    }
+    context.platform = channel.platform as FlowExecutionContext["platform"];
   }
 
-  // Resolve late_conversation_id from conversation if not in context
-  let lateConversationId = context.lateConversationId;
-  if (!lateConversationId) {
-    const { data: conversation } = await supabase
-      .from("conversations")
-      .select("late_conversation_id")
-      .eq("id", context.conversationId)
-      .single();
-
-    if (!conversation?.late_conversation_id) {
-      console.error("No late_conversation_id found for conversation:", context.conversationId);
-      return cancelRun(supabase, sessionId);
-    }
-    lateConversationId = conversation.late_conversation_id;
+  if (!context.conversationId) {
+    console.error("No conversationId found in context");
+    return cancelRun(supabase, sessionId);
   }
 
   // Fetch last N messages from the conversation for context
@@ -115,11 +99,19 @@ export async function executeAiResponse(
     context.variables = { ...(context.variables ?? {}), ai_response: text };
 
     if (data.sendDirectly !== false) {
-      // Send via Zernio REST API (same pattern as executeSendMessage)
-      const response = await zernio.messages.sendInboxMessage({
-        path: { conversationId: lateConversationId },
-        body: { accountId: lateAccountId, message: text },
-      });
+      // Delegate to ProviderAdapter
+      const connectionContext = {
+        workspaceId: context.workspaceId,
+        connectionId: context.channelId,
+        provider: context.platform,
+      };
+
+      const response = await engine.messaging.sendInboxMessage(
+        connectionContext,
+        context.channelId,
+        context.conversationId,
+        text
+      );
 
       // Store outbound message
       await supabase.from("messages").insert({
@@ -129,7 +121,7 @@ export async function executeAiResponse(
         attachments: null,
         sent_by_flow_id: context.flowId,
         sent_by_node_id: null,
-        platform_message_id: response.data?.data?.messageId || null,
+        platform_message_id: response.messageId || null,
         status: "sent",
       });
 

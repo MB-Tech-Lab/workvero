@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { apiGetWorkspace } from "@/lib/workspace";
 
 export async function GET() {
   const supabase = await createClient();
@@ -8,19 +9,14 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .single();
+  const workspace = await apiGetWorkspace(supabase);
 
-  if (!membership) return NextResponse.json({ error: "No workspace" }, { status: 404 });
+  if (!workspace) return NextResponse.json({ error: "No workspace" }, { status: 404 });
 
   const { data: flows, error } = await supabase
     .from("flows")
     .select("id, name, description, status, version, published_at, created_at, updated_at")
-    .eq("workspace_id", membership.workspace_id)
+    .eq("workspace_id", workspace.id)
     .order("updated_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -35,21 +31,16 @@ export async function POST(request: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .single();
+  const workspace = await apiGetWorkspace(supabase);
 
-  if (!membership) return NextResponse.json({ error: "No workspace" }, { status: 404 });
+  if (!workspace) return NextResponse.json({ error: "No workspace" }, { status: 404 });
 
   const body = await request.json();
 
   const { data: flow, error } = await supabase
     .from("flows")
     .insert({
-      workspace_id: membership.workspace_id,
+      workspace_id: workspace.id,
       name: body.name || "Untitled Flow",
       description: body.description || null,
       nodes: body.nodes || [],

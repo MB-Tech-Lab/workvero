@@ -400,7 +400,7 @@ function MessageEditor({
                 <LayoutGrid className="h-3 w-3 text-green-600" />
                 <label className="text-xs font-semibold text-foreground">WhatsApp Native Features</label>
               </div>
-              
+
               <div className="space-y-3">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground">Template Name (Overrides text content)</label>

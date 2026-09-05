@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getWorkspace } from '@/lib/workspace'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { decrypt } from '@/lib/workvero-engine/core/encryption'
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize'
 import type { TemplateButton, TemplateSampleValues } from '@/types'
 
@@ -125,11 +125,11 @@ function extractSampleValues(
 export async function POST() {
   try {
     const { user, workspace, role, supabase } = await getWorkspace()
-    
+
     if (role !== 'admin' && role !== 'owner') {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
     }
-    
+
     const workspaceId = workspace.id
     const userId = user.id
 

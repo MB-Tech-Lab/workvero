@@ -23,7 +23,7 @@ export function WhatsAppConfig({
   const [accessToken, setAccessToken] = useState("");
   const [verifyToken, setVerifyToken] = useState("");
   const [mirrorMedia, setMirrorMedia] = useState(true);
-  
+
   const [connectionStatus, setConnectionStatus] = useState("unknown");
   const [statusMessage, setStatusMessage] = useState("");
   const [saved, setSaved] = useState(false);
@@ -32,40 +32,30 @@ export function WhatsAppConfig({
   const fetchConfig = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("whatsapp_config")
-        .select("*")
-        .eq("workspace_id", workspaceId)
-        .maybeSingle();
+      const res = await fetch("/api/v1/whatsapp/config");
+      const payload = await res.json();
 
-      if (data) {
-        setPhoneNumberId(data.phone_number_id || "");
-        setWabaId(data.waba_id || "");
+      if (payload.config) {
+        setPhoneNumberId(payload.config.phone_number_id || "");
+        setWabaId(payload.config.waba_id || "");
         setAccessToken("••••••••••••••••");
         setVerifyToken("");
-        setMirrorMedia(data.mirror_inbound_media !== false);
+        setMirrorMedia(payload.config.mirror_inbound_media !== false);
       }
-      
-      if (data) {
-        try {
-          const res = await fetch("/api/v1/whatsapp/config");
-          const payload = await res.json();
-          if (payload.connected) {
-            setConnectionStatus("connected");
-          } else {
-            setConnectionStatus("disconnected");
-            setStatusMessage(payload.message || "");
-          }
-        } catch (err) {
-          setConnectionStatus("disconnected");
-        }
+
+      if (payload.connected) {
+        setConnectionStatus("connected");
+      } else {
+        setConnectionStatus("disconnected");
+        setStatusMessage(payload.message || "");
       }
     } catch (err) {
       console.error(err);
+      setConnectionStatus("disconnected");
     } finally {
       setLoading(false);
     }
-  }, [supabase, workspaceId]);
+  }, [workspaceId]);
 
   useEffect(() => {
     if (workspaceId) {
@@ -194,20 +184,26 @@ export function WhatsAppConfig({
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
-        
+
         <div className="flex items-center gap-2">
-          <input 
-            type="checkbox" 
-            checked={mirrorMedia} 
-            onChange={async (e) => {
-              if (!canEditSettings) return;
-              const next = e.target.checked;
-              setMirrorMedia(next);
-              await supabase.from("whatsapp_config").update({ mirror_inbound_media: next }).eq("workspace_id", workspaceId);
-            }} 
-            id="mirrorMedia" 
-          />
-          <label htmlFor="mirrorMedia" className="text-sm">Mirror Inbound Media</label>
+            <button
+              onClick={async () => {
+                if (!canEditSettings) return;
+                const next = !mirrorMedia;
+                setMirrorMedia(next);
+                await fetch("/api/v1/whatsapp/config", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ mirror_inbound_media: next })
+                });
+              }}
+              className={`w-11 h-6 rounded-full flex items-center transition-colors ${
+                mirrorMedia ? "bg-black" : "bg-gray-200"
+              }`}
+            >
+              <div className={`w-5 h-5 rounded-full bg-white transition-transform ${mirrorMedia ? "translate-x-5" : "translate-x-1"}`} />
+            </button>
+            <label htmlFor="mirrorMedia" className="text-sm">Mirror Inbound Media</label>
         </div>
 
         <div className="flex items-center gap-3 pt-2">
@@ -222,7 +218,7 @@ export function WhatsAppConfig({
               <><Save className="h-4 w-4" /> Save Configuration</>
             )}
           </button>
-          
+
           {saved && <span className="flex items-center gap-1 text-sm text-green-600"><Check className="h-4 w-4" /> Settings saved</span>}
           {error && <span className="text-sm text-red-600">{error}</span>}
         </div>

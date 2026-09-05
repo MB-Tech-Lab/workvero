@@ -19,7 +19,7 @@ import type {
 } from "./types";
 import { executeAiResponse } from "./nodes/ai-response";
 import { adaptMessage } from "./platform-adapter";
-import { createZernioClient } from "@/lib/zernio-client";
+import { createWorkveroEngine } from "@/lib/workvero-engine";
 
 export async function executeFlow(
   supabase: SupabaseClient<Database>,
@@ -64,30 +64,16 @@ export async function executeFlow(
   const nodes = flow.nodes as unknown as FlowNode[];
   const edges = flow.edges as unknown as FlowEdge[];
 
-  // Get channel platform and late_account_id
+  // Get channel platform
   const { data: channel } = await supabase
     .from("channels")
-    .select("platform, late_account_id")
+    .select("platform")
     .eq("id", context.channelId)
     .single();
 
   context.platform = channel?.platform as FlowExecutionContext["platform"];
-  if (channel?.late_account_id && !context.lateAccountId) {
-    context.lateAccountId = channel.late_account_id;
-  }
 
-  // Resolve late_conversation_id from the conversation record if not already set
-  if (!context.lateConversationId && context.conversationId) {
-    const { data: conversation } = await supabase
-      .from("conversations")
-      .select("late_conversation_id")
-      .eq("id", context.conversationId)
-      .single();
-
-    if (conversation?.late_conversation_id) {
-      context.lateConversationId = conversation.late_conversation_id;
-    }
-  }
+  // (late_conversation_id resolution removed)
 
   // Create session
   const { data: session } = await supabase
@@ -168,27 +154,13 @@ export async function resumeSession(
 
   const { data: channel } = await supabase
     .from("channels")
-    .select("platform, late_account_id")
+    .select("platform")
     .eq("id", context.channelId)
     .single();
 
   context.platform = channel?.platform as FlowExecutionContext["platform"];
-  if (channel?.late_account_id && !context.lateAccountId) {
-    context.lateAccountId = channel.late_account_id;
-  }
 
-  // Resolve late_conversation_id if not set
-  if (!context.lateConversationId && context.conversationId) {
-    const { data: conversation } = await supabase
-      .from("conversations")
-      .select("late_conversation_id")
-      .eq("id", context.conversationId)
-      .single();
-
-    if (conversation?.late_conversation_id) {
-      context.lateConversationId = conversation.late_conversation_id;
-    }
-  }
+  // (late_conversation_id resolution removed)
 
   context.variables = (session.variables as Record<string, string>) || {};
 
@@ -376,10 +348,9 @@ async function executeNode(
 
 async function sendFirstMessageAsPrivateReply(
   supabase: SupabaseClient<Database>,
-  zernio: ReturnType<typeof createZernioClient>,
+  engine: ReturnType<typeof createWorkveroEngine>,
   data: SendMessageNodeData,
-  context: FlowExecutionContext,
-  lateAccountId: string
+  context: FlowExecutionContext
 ) {
   const first = data.messages[0];
   if (!first) return;
@@ -390,13 +361,12 @@ async function sendFirstMessageAsPrivateReply(
   );
 
   try {
-    await zernio.comments.sendPrivateReplyToComment({
-      path: {
-        postId: String(context.variables!.post_id),
-        commentId: String(context.variables!.comment_id),
-      },
-      body: { accountId: lateAccountId, message: text },
-    });
+    await engine.comments.sendPrivateReplyToComment(
+      { workspaceId: context.workspaceId },
+      context.channelId,
+      String(context.variables!.comment_id),
+      text
+    );
 
     await supabase.from("messages").insert({
       conversation_id: context.conversationId,
@@ -439,52 +409,31 @@ async function executeSendMessage(
   // Get workspace for API key
   const { data: workspace } = await supabase
     .from("workspaces")
-    .select("late_api_key_encrypted")
+    .select("id")
     .eq("id", context.workspaceId)
     .single();
 
-  if (!workspace?.late_api_key_encrypted) return;
+  const engine = createWorkveroEngine();
 
-  const zernio = createZernioClient(workspace.late_api_key_encrypted);
+  const { data: channel } = await supabase
+    .from("channels")
+    .select("platform")
+    .eq("id", context.channelId)
+    .single();
 
-  // Resolve late_account_id from channel if not in context
-  let lateAccountId = context.lateAccountId;
-  if (!lateAccountId) {
-    const { data: channel } = await supabase
-      .from("channels")
-      .select("late_account_id, platform")
-      .eq("id", context.channelId)
-      .single();
-
-    if (!channel) return;
-    lateAccountId = channel.late_account_id;
-    if (!context.platform) {
-      context.platform = channel.platform as FlowExecutionContext["platform"];
-    }
+  if (!channel) return;
+  if (!context.platform) {
+    context.platform = channel.platform as FlowExecutionContext["platform"];
   }
 
-  // Resolve late_conversation_id from conversation if not in context
-  let lateConversationId = context.lateConversationId;
-  if (!lateConversationId) {
-    const { data: conversation } = await supabase
-      .from("conversations")
-      .select("late_conversation_id")
-      .eq("id", context.conversationId)
-      .single();
-
-    if (!conversation?.late_conversation_id) {
-      // Comment-triggered flows have no DM conversation yet. Instagram allows
-      // exactly one private reply per comment, so deliver the first message via
-      // the private-reply endpoint instead of silently dropping the whole node
-      // (users build comment flows with plain Send Message nodes, not Private Reply).
-      if (context.variables?.comment_id && context.variables?.post_id && lateAccountId) {
-        await sendFirstMessageAsPrivateReply(supabase, zernio, data, context, lateAccountId);
-        return;
-      }
-      console.error("No late_conversation_id found for conversation:", context.conversationId);
+  // Comment-triggered flows have no DM conversation yet.
+  if (!context.conversationId) {
+    if (context.variables?.comment_id && context.variables?.post_id) {
+      await sendFirstMessageAsPrivateReply(supabase, engine, data, context);
       return;
     }
-    lateConversationId = conversation.late_conversation_id;
+    console.error("No conversationId found in context");
+    return;
   }
 
   for (const msg of data.messages) {
@@ -502,115 +451,84 @@ async function executeSendMessage(
         ? [{ type: mediaType || "image", url: mediaUrl }]
         : undefined;
 
-      if (context.platform === "meta_whatsapp") {
-        const { sendMessageToConversation } = await import("@/lib/whatsapp/send-message");
-        let messageType = "text";
-        if (mediaUrl) {
-          messageType = mediaType || "image";
-        } else if (adapted.whatsappTemplate) {
-          messageType = "template";
-        } else if (adapted.interactiveList || adapted.buttons?.length) {
-          messageType = "interactive";
-        }
-
-        let interactivePayload: any = null;
-        if (adapted.interactiveList) {
-          const list = adapted.interactiveList as any;
-          interactivePayload = {
-            kind: "list" as const,
-            header: list.title || undefined,
-            body: list.body || text,
-            button_label: list.buttonLabel || "Options",
-            sections: list.sections
-          };
-        } else if (adapted.buttons?.length) {
-          interactivePayload = {
-            kind: "buttons" as const,
-            body: text || "Select an option:",
-            buttons: adapted.buttons.map((b: any) => ({
-              id: b.payload || b.title,
-              title: b.title
-            }))
-          };
-        }
-
-        const template = adapted.whatsappTemplate as any;
-
-        const result = await sendMessageToConversation(supabase, context.workspaceId, {
-          conversationId: context.conversationId,
-          messageType,
-          contentText: text,
-          mediaUrl: mediaUrl || null,
-          templateName: template?.name || null,
-          templateLanguage: template?.language || null,
-          templateMessageParams: template ? { components: template.components } : null,
-          interactivePayload,
-        });
-
-        // Update the sent_by_flow_id and analytics for the newly created message
-        await supabase.from("messages").update({
-          sent_by_flow_id: context.flowId,
-          sent_by_node_id: null,
-        }).eq("id", result.messageId);
-
-        await supabase.from("analytics_events").insert({
-          workspace_id: context.workspaceId,
-          flow_id: context.flowId,
-          contact_id: context.contactId,
-          event_type: "message_sent",
-        });
-
-      } else {
-        // Build the API body with rich messaging fields
-        const body: Record<string, unknown> = {
-          accountId: lateAccountId,
-          message: text,
-        };
-        // Actually send the media to the recipient. Previously the attachment was only
-        // stored locally and never included in the send body, so flow media never
-        // reached the contact.
-        if (mediaUrl) {
-          body.attachmentUrl = mediaUrl;
-          body.attachmentType = mediaType || "image";
-        }
-
-        if (adapted.buttons?.length) {
-          body.buttons = adapted.buttons;
-        }
-        if (adapted.quickReplies?.length) {
-          body.quickReplies = adapted.quickReplies;
-        }
-        if (adapted.template) {
-          body.template = adapted.template;
-        }
-        if (adapted.replyMarkup) {
-          body.replyMarkup = adapted.replyMarkup;
-        }
-
-        const response = await zernio.messages.sendInboxMessage({
-          path: { conversationId: lateConversationId },
-          body: body as Parameters<typeof zernio.messages.sendInboxMessage>[0]["body"],
-        });
-
-        // Store outbound message
-        await supabase.from("messages").insert({
-          conversation_id: context.conversationId,
-          direction: "outbound",
-          text,
-          attachments: attachments || null,
-          sent_by_flow_id: context.flowId,
-          sent_by_node_id: null,
-          platform_message_id: response.data?.data?.messageId || null,
-          status: "sent",
-        });
-
-        await supabase.from("analytics_events").insert({
-          workspace_id: context.workspaceId,
-          flow_id: context.flowId,
-          contact_id: context.contactId,
-          event_type: "message_sent",
-        });
+      // Build the API body with rich messaging fields
+      const options: Record<string, unknown> = {};
+      if (mediaUrl) {
+        options.mediaUrl = mediaUrl;
+        options.attachmentUrl = mediaUrl; // legacy fallback
+        options.attachmentType = mediaType || "image";
       }
+      if (adapted.buttons?.length) options.buttons = adapted.buttons;
+      if (adapted.quickReplies?.length) options.quickReplies = adapted.quickReplies;
+      if (adapted.template) options.template = adapted.template;
+      if (adapted.replyMarkup) options.replyMarkup = adapted.replyMarkup;
+
+      // Pass WhatsApp-specific adapted structures generically via options
+      if (adapted.whatsappTemplate) {
+        options.messageType = "template";
+        options.whatsappTemplate = adapted.whatsappTemplate;
+        const template = adapted.whatsappTemplate as any;
+        options.templateName = template.name;
+        options.templateLanguage = template.language;
+        options.templateMessageParams = { components: template.components };
+      }
+
+      if (adapted.interactiveList) {
+        options.messageType = "interactive";
+        const list = adapted.interactiveList as any;
+        options.interactivePayload = {
+          kind: "list" as const,
+          header: list.title || undefined,
+          body: list.body || text,
+          button_label: list.buttonLabel || "Options",
+          sections: list.sections
+        };
+      } else if (adapted.buttons?.length && context.platform === "meta_whatsapp") {
+        options.messageType = "interactive";
+        options.interactivePayload = {
+          kind: "buttons" as const,
+          body: text || "Select an option:",
+          buttons: adapted.buttons.map((b: any) => ({
+            id: b.payload || b.title,
+            title: b.title
+          }))
+        };
+      } else if (!options.messageType) {
+        options.messageType = mediaUrl ? (mediaType || "image") : "text";
+      }
+
+      const connectionContext = {
+        workspaceId: context.workspaceId,
+        connectionId: context.channelId,
+        provider: context.platform,
+      };
+
+      const response = await engine.messaging.sendInboxMessage(
+        connectionContext,
+        context.channelId,
+        context.conversationId,
+        text,
+        Object.keys(options).length > 0 ? options : undefined
+      );
+
+      // Store outbound message
+      await supabase.from("messages").insert({
+        conversation_id: context.conversationId,
+        direction: "outbound",
+        text,
+        attachments: attachments || null,
+        sent_by_flow_id: context.flowId,
+        sent_by_node_id: null,
+        platform_message_id: response.messageId || null,
+        status: "sent",
+      });
+
+      await supabase.from("analytics_events").insert({
+        workspace_id: context.workspaceId,
+        flow_id: context.flowId,
+        contact_id: context.contactId,
+        event_type: "message_sent",
+      });
     } catch (error) {
       console.error("Failed to send message:", error);
       await supabase.from("messages").insert({
@@ -740,8 +658,6 @@ async function executeDelay(
       contactId: context.contactId,
       conversationId: context.conversationId,
       workspaceId: context.workspaceId,
-      lateConversationId: context.lateConversationId || null,
-      lateAccountId: context.lateAccountId || null,
       variables: context.variables || {},
     },
     run_at: runAt,
@@ -927,26 +843,14 @@ async function executeCommentReply(
 ) {
   const { data: workspace } = await supabase
     .from("workspaces")
-    .select("late_api_key_encrypted")
+    .select("id")
     .eq("id", context.workspaceId)
     .single();
 
-  if (!workspace?.late_api_key_encrypted) return;
+  const engine = createWorkveroEngine();
 
-  const zernio = createZernioClient(workspace.late_api_key_encrypted);
-
-  // Resolve late_account_id
-  let lateAccountId = context.lateAccountId;
-  if (!lateAccountId) {
-    const { data: channel } = await supabase
-      .from("channels")
-      .select("late_account_id")
-      .eq("id", context.channelId)
-      .single();
-
-    if (!channel) return;
-    lateAccountId = channel.late_account_id;
-  }
+  // We use channelId directly as the connectionId/providerAccountId in the new engine
+  const providerAccountId = context.channelId;
 
   const commentId = context.variables?.comment_id || context.incomingMessage.sender?.id;
   if (!commentId) return;
@@ -960,17 +864,20 @@ async function executeCommentReply(
   const text = interpolateVariables(data.text, context.variables || {});
 
   try {
-    await zernio.comments.replyToInboxPost({
-      path: { postId },
-      body: { accountId: lateAccountId, message: text, commentId },
-    });
+    await engine.comments.replyToPost(
+      { workspaceId: context.workspaceId, connectionId: context.channelId, providerAccountId },
+      providerAccountId as string,
+      postId,
+      text,
+      commentId
+    );
   } catch (error) {
     console.error("Failed to post comment reply:", error);
   }
 }
 
 /**
- * Send a private DM to the commenter via the Zernio API's private reply endpoint.
+ * Send a private DM to the commenter via the provider API's private reply endpoint.
  * This creates a DM conversation from a comment context.
  */
 async function executePrivateReply(
@@ -980,26 +887,14 @@ async function executePrivateReply(
 ) {
   const { data: workspace } = await supabase
     .from("workspaces")
-    .select("late_api_key_encrypted")
+    .select("id")
     .eq("id", context.workspaceId)
     .single();
 
-  if (!workspace?.late_api_key_encrypted) return;
+  const engine = createWorkveroEngine();
 
-  const zernio = createZernioClient(workspace.late_api_key_encrypted);
-
-  // Resolve late_account_id
-  let lateAccountId = context.lateAccountId;
-  if (!lateAccountId) {
-    const { data: channel } = await supabase
-      .from("channels")
-      .select("late_account_id")
-      .eq("id", context.channelId)
-      .single();
-
-    if (!channel) return;
-    lateAccountId = channel.late_account_id;
-  }
+  // We use channelId directly as the connectionId/providerAccountId in the new engine
+  const providerAccountId = context.channelId;
 
   const commentId = context.variables?.comment_id || context.incomingMessage.sender?.id;
   if (!commentId) return;
@@ -1013,10 +908,12 @@ async function executePrivateReply(
   const text = interpolateVariables(data.text, context.variables || {});
 
   try {
-    await zernio.comments.sendPrivateReplyToComment({
-      path: { postId, commentId },
-      body: { accountId: lateAccountId, message: text },
-    });
+    await engine.comments.sendPrivateReplyToComment(
+      { workspaceId: context.workspaceId, connectionId: context.channelId, providerAccountId },
+      providerAccountId as string,
+      String(commentId),
+      text
+    );
 
     await supabase.from("messages").insert({
       conversation_id: context.conversationId,

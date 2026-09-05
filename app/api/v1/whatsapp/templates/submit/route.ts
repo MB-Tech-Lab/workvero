@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getWorkspace } from '@/lib/workspace'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { decrypt } from '@/lib/workvero-engine/core/encryption'
 import { submitMessageTemplate } from '@/lib/whatsapp/meta-api'
 import {
   validateTemplatePayload,
@@ -83,11 +83,11 @@ async function upsertTemplateRow(
 export async function POST(request: Request) {
   try {
     const { user, workspace, role, supabase } = await getWorkspace()
-    
+
     if (role !== 'admin' && role !== 'owner') {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
     }
-    
+
     const workspaceId = workspace.id
     const userId = user.id
 

@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createZernioClient } from "@/lib/zernio-client";
-
-async function getWorkspace(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id, workspaces(*)")
-    .eq("user_id", user.id)
-    .limit(1)
-    .single();
-
-  if (!membership?.workspaces) return null;
-  return membership.workspaces;
-}
+import { createWorkveroEngine } from "@/lib/workvero-engine";
+import { apiGetWorkspace } from "@/lib/workspace";
 
 /**
  * DELETE /api/v1/channels/[channelId]
  *
- * Permanently deletes a channel: disconnects the account on Zernio first
+ * Permanently deletes a channel: disconnects the account on the provider first
  * (otherwise /api/v1/channels/sync would re-create it from listAccounts),
  * then deletes the local row (cascades conversations, contact links, etc.).
  */
@@ -32,39 +16,36 @@ export async function DELETE(
 ) {
   const { channelId } = await params;
   const supabase = await createClient();
-  const workspace = await getWorkspace(supabase);
+  const workspace = await apiGetWorkspace(supabase);
   if (!workspace)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: channel } = await supabase
+  const { data: rawChannel } = await supabase
     .from("channels")
-    .select("id, late_account_id")
+    .select("id, provider, provider_account_id, platform")
     .eq("id", channelId)
     .eq("workspace_id", workspace.id)
     .single();
 
+  const channel = rawChannel as any;
+
   if (!channel)
     return NextResponse.json({ error: "Channel not found" }, { status: 404 });
 
-  if (workspace.late_api_key_encrypted) {
-    const zernio = createZernioClient(workspace.late_api_key_encrypted);
+  if (channel.platform !== "meta_whatsapp") {
     try {
-      const res = await zernio.accounts.deleteAccount({
-        path: { accountId: channel.late_account_id },
-      });
-      // A 404 means the account is already gone from Zernio; that's fine.
-      if (res.error && res.response?.status !== 404) {
-        return NextResponse.json(
-          { error: `Failed to disconnect on Zernio: ${JSON.stringify(res.error)}` },
-          { status: 502 }
-        );
-      }
-    } catch (error) {
-      console.error("Failed to disconnect Zernio account:", error);
-      return NextResponse.json(
-        { error: `Failed to disconnect on Zernio: ${error instanceof Error ? error.message : String(error)}` },
-        { status: 502 }
+      const engine = createWorkveroEngine();
+      await engine.accounts.deleteAccount(
+        {
+          workspaceId: workspace.id,
+          connectionId: channel.id,
+          provider: channel.provider,
+          providerAccountId: channel.provider_account_id
+        },
+        channel.id
       );
+    } catch (err) {
+      console.warn("Best-effort engine disconnect failed:", err);
     }
   }
 

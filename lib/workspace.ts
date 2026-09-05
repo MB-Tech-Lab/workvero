@@ -56,3 +56,43 @@ export const getWorkspace = cache(async () => {
     supabase,
   };
 });
+
+/**
+ * For use in API route handlers where redirect() is not appropriate.
+ * Returns null if no user or workspace is found.
+ */
+export async function apiGetWorkspace(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return null;
+
+  const cookieStore = await cookies();
+  const selectedId = cookieStore.get(WORKSPACE_COOKIE)?.value;
+
+  if (selectedId) {
+    const { data: membership } = await supabase
+      .from("workspace_members")
+      .select("workspace_id, workspaces(id, name, slug, global_keywords, created_at, updated_at)")
+      .eq("user_id", user.id)
+      .eq("workspace_id", selectedId)
+      .single();
+
+    if (membership?.workspaces) {
+      return membership.workspaces;
+    }
+  }
+
+  // Fallback to first workspace
+  const { data: membership } = await supabase
+    .from("workspace_members")
+    .select("workspace_id, workspaces(id, name, slug, global_keywords, created_at, updated_at)")
+    .eq("user_id", user.id)
+    .limit(1)
+    .single();
+
+  if (!membership?.workspaces) return null;
+
+  return membership.workspaces;
+}

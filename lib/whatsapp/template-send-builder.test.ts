@@ -5,7 +5,7 @@ import type { MessageTemplate } from '@/types';
 function row(overrides: Partial<MessageTemplate> = {}): MessageTemplate {
   return {
     id: 'row-1',
-    user_id: 'user-1',
+    workspace_id: 'ws-1',
     name: 'order_confirmation',
     category: 'Utility',
     language: 'en_US',

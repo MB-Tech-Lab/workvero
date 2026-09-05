@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { apiGetWorkspace } from "@/lib/workspace";
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
@@ -8,14 +9,9 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .single();
+  const workspace = await apiGetWorkspace(supabase);
 
-  if (!membership) return NextResponse.json({ error: "No workspace" }, { status: 404 });
+  if (!workspace) return NextResponse.json({ error: "No workspace" }, { status: 404 });
 
   const searchParams = request.nextUrl.searchParams;
   const search = searchParams.get("search");
@@ -27,7 +23,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("contacts")
     .select("*, contact_tags(tag_id, tags(id, name, color)), contact_channels(platform_sender_id, channel_id, channels(platform))", { count: "exact" })
-    .eq("workspace_id", membership.workspace_id)
+    .eq("workspace_id", workspace.id)
     .order("last_interaction_at", { ascending: false })
     .range(offset, offset + limit - 1);
 

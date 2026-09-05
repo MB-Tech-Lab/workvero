@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { BUILDER_TRIGGER_TYPES, buildDesiredTriggers } from "@/lib/flow-triggers";
+import { apiGetWorkspace } from "@/lib/workspace";
 
 export async function POST(
   _request: NextRequest,
@@ -15,14 +16,9 @@ export async function POST(
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .single();
+  const workspace = await apiGetWorkspace(supabase);
 
-  if (!membership)
+  if (!workspace)
     return NextResponse.json({ error: "No workspace" }, { status: 404 });
 
   // Get current flow
@@ -30,7 +26,7 @@ export async function POST(
     .from("flows")
     .select("*")
     .eq("id", flowId)
-    .eq("workspace_id", membership.workspace_id)
+    .eq("workspace_id", workspace.id)
     .single();
 
   if (error || !flow)

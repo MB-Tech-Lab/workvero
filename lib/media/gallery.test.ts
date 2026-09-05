@@ -6,7 +6,7 @@ function msg(
   id: string,
   content_type: string,
   overrides: any = {},
-): Message {
+): any {
   return {
     id,
     conversation_id: "conv-1",
@@ -16,7 +16,7 @@ function msg(
     status: "delivered",
     created_at: "2026-08-04T10:00:00.000Z",
     ...overrides,
-  } as any;
+  } as unknown as Message;
 }
 
 describe("collectMediaGallery", () => {

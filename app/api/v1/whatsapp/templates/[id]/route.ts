@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { decrypt } from '@/lib/workvero-engine/core/encryption'
 import {
   deleteMessageTemplate,
   editMessageTemplate,
