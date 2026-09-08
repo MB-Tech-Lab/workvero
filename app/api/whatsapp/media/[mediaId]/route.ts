@@ -5,9 +5,9 @@ import { getMediaUrl, downloadMedia } from "@/lib/whatsapp/meta-api";
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { mediaId: string } }
+  { params }: { params: Promise<{ mediaId: string }> }
 ) {
-  const { mediaId } = params;
+  const { mediaId } = await params;
 
   if (!mediaId) {
     return NextResponse.json({ error: "mediaId is required" }, { status: 400 });
@@ -72,7 +72,7 @@ export async function GET(
     });
 
     // 3. Stream back to the client
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       headers: {
         "Content-Type": contentType,
         "Cache-Control": "public, max-age=3600, immutable",
